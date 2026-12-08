@@ -1,0 +1,4 @@
+# Arc length each point travelled on the unit sphere (src.metric.Geodesic). Needs model.sphere >= 1.
+name: geodesic
+fn:
+  _target_: src.metric.Geodesic

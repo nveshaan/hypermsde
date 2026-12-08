@@ -1,0 +1,6 @@
+# Riemannian mean shift on the unit sphere: log map of the neighbours, weighted tangent mean, exp map back (src.shift.Riemannian).
+# Needs model.sphere >= 1.
+name: riemannian
+fn:
+  _target_: src.shift.Riemannian
+  chunk_size: ${model.chunk_size}

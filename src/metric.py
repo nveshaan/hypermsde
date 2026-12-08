@@ -19,3 +19,15 @@ class Original(Component):
     @torch.no_grad()
     def __call__(self, moved, x, density, stability, h, iteration, n_iters, graph, memory):
         return (moved - x).norm(dim=1), memory
+
+
+class Geodesic(Component):
+    """Geodesic distance each point moved in the iteration on the unit sphere: the angle ``2 asin(|moved - x| / 2)``.
+
+    Summed over the iterations it is the arc length each point travelled (the Riemannian counterpart of ``Original``).
+    It needs points on the unit sphere (model ``sphere`` 1, 2 or 3).
+    """
+
+    @torch.no_grad()
+    def __call__(self, moved, x, density, stability, h, iteration, n_iters, graph, memory):
+        return 2.0 * torch.asin(((moved - x).norm(dim=1) / 2.0).clamp(max=1.0)), memory
