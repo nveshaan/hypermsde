@@ -2,7 +2,7 @@
 
 For every dataset, a balanced binary sample (``--cap`` points, half normal, half anomalous) is drawn. At each flip
 fraction p (0, increment, ..., 1) the same number of normal and anomalous labels are flipped, and the oracle density
-``1 - corrupted_label`` (normal = dense) is given to HyperMSDE only through ``density_fn``. MSDE does not receive the
+the oracle density (1 for presumed-normal, ``--anomalous-density`` for presumed-anomalous) is given to HyperMSDE only through ``density_fn``. MSDE does not receive the
 labels, so the sweep measures the effect of the density weights alone, without the label-based neighbour mask.
 
 Three AUROCs are plotted per flip fraction:
@@ -67,6 +67,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--seed", type=int, default=1, help="Seed for the sample cap and label corruption.")
     parser.add_argument("--sphere", type=int, default=1, choices=(1, 2, 3), help="HyperMSDE sphere mode.")
     parser.add_argument("--increment", type=float, default=0.2, help="Label-flip increment, e.g. 0.05.")
+    parser.add_argument("--anomalous-density", type=float, default=0.1,
+                        help="Oracle density of (presumed) anomalous samples; normal ones get 1.")
     parser.add_argument("--repeats", type=int, default=1, help="Independent corruption seeds per flip fraction.")
     parser.add_argument("--device", default="auto", help="Torch device, or 'auto'.")
     parser.add_argument("--k", type=int, default=100)
@@ -74,7 +76,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--max-iters-shift", type=int, default=1000)
     parser.add_argument("--chunk-size", type=int, default=1024)
     parser.add_argument("--output", type=Path, default=None,
-                        help="PDF path (default: experiments/oracle_density_sweep_<encoder>_seed<seed>_sphere<sphere>_cap<cap>.pdf).")
+                        help="PDF path (default: experiments/oracle_density_sweep_<encoder>_seed<seed>_sphere<sphere>_cap<cap>_anom<anomalous-density>.pdf).")
     parser.add_argument("--results", type=Path, default=None, help="CSV path (default: the PDF path with .csv).")
     return parser.parse_args()
 
@@ -110,8 +112,9 @@ def fractions(increment: float) -> np.ndarray:
     return np.linspace(0.0, 1.0, steps + 1)
 
 
-def corrupted_oracle_density(binary: np.ndarray, flip_fraction: float, seed: int) -> np.ndarray:
-    """Density 1 for (presumed) normal, 0 for (presumed) anomalous, after flipping matched normal/anomalous counts."""
+def corrupted_oracle_density(binary: np.ndarray, flip_fraction: float, seed: int,
+                             anomalous_density: float = 0.1) -> np.ndarray:
+    """Density 1 for (presumed) normal, ``anomalous_density`` for (presumed) anomalous, after flipping matched normal/anomalous counts."""
     normal, anomalous = np.flatnonzero(binary == 0), np.flatnonzero(binary == 1)
     n_each = round(flip_fraction * min(len(normal), len(anomalous)))
     rng = np.random.RandomState(seed)
@@ -119,7 +122,7 @@ def corrupted_oracle_density(binary: np.ndarray, flip_fraction: float, seed: int
     for group in (normal, anomalous):
         chosen = rng.choice(group, size=n_each, replace=False)
         flipped[chosen] = 1 - flipped[chosen]
-    return (1 - flipped).astype(np.float32)
+    return np.where(flipped == 0, 1.0, anomalous_density).astype(np.float32)
 
 
 class OracleDensity(Component):
@@ -158,7 +161,7 @@ def run_sweep(modality: str, dataset: str, data_root: Path, args: argparse.Names
     for p in fractions(args.increment):
         scores = {key: [] for key in METHODS}
         for repeat in range(args.repeats):
-            density = corrupted_oracle_density(binary, p, args.seed + repeat)
+            density = corrupted_oracle_density(binary, p, args.seed + repeat, args.anomalous_density)
             scores["density_auroc"].append(roc_auc_score(binary, -density))
             scores["msde_auroc"].append(roc_auc_score(binary, run_msde(X, density, False, args, device)))
             scores["riemannian_auroc"].append(roc_auc_score(binary, run_msde(X, density, True, args, device)))
@@ -193,7 +196,7 @@ def plot_modality_page(modality: str, rows: list[dict], args: argparse.Namespace
         axis.set_visible(False)
     handles, labels = axes.flat[0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="upper center", ncol=len(METHODS), frameon=False, bbox_to_anchor=(0.5, 0.97))
-    fig.suptitle(f"{modality.upper()} / all datasets ({args.encoder}, sphere={args.sphere}, cap={args.cap})")
+    fig.suptitle(f"{modality.upper()} / all datasets ({args.encoder}, sphere={args.sphere}, cap={args.cap}, anomalous density={args.anomalous_density:g})")
     fig.tight_layout(rect=(0, 0, 1, 0.92))
     return fig
 
@@ -204,7 +207,7 @@ def main() -> None:
     data_root = args.data_root or Path(os.environ.get("HMSDE_DATA", "data"))
     data_root = data_root if data_root.is_absolute() else PROJECT_ROOT / data_root
     output = args.output or (PROJECT_ROOT / "experiments" /
-                             f"oracle_density_sweep_{args.encoder.lower()}_seed{args.seed}_sphere{args.sphere}_cap{args.cap}.pdf")
+                             f"oracle_density_sweep_{args.encoder.lower()}_seed{args.seed}_sphere{args.sphere}_cap{args.cap}_anom{args.anomalous_density:g}.pdf")
     results = args.results or output.with_suffix(".csv")
     output.parent.mkdir(parents=True, exist_ok=True)
     results.parent.mkdir(parents=True, exist_ok=True)
