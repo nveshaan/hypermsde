@@ -102,7 +102,7 @@ def encode(paths, layer: int, img_size: int, device: str, batch: int = 16) -> np
 
 
 def load_tokens(root: Path, c: str, paths, layer: int, img_size: int, device: str) -> np.ndarray:
-    cache = root / c / "cache" / f"dinov2s_l{layer}_{img_size}.npy"
+    cache = root / "cache" / c / f"dinov2s_l{layer}_{img_size}.npy"   # class folders extract read-only
     if cache.exists():
         tokens = np.load(cache, mmap_mode="r")
         if len(tokens) == len(paths):
