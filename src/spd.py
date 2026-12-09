@@ -28,11 +28,17 @@ def _chunked(fn, n, chunk_size, workers=None):
         list(pool.map(lambda span: fn(*span), spans))
 
 
-def covariance(tokens, ridge=1e-3):
+def covariance(tokens, ridge=1e-3, mask=None):
     """(b, d, d) covariance of the (b, p, d) tokens of each sample, plus ``ridge * tr(C) / d * I`` so it is
-    positive definite."""
-    t = tokens - tokens.mean(dim=1, keepdim=True)
-    C = t.transpose(1, 2) @ t / max(tokens.shape[1] - 1, 1)
+    positive definite. With a (b, p) boolean ``mask``, only the masked tokens of each sample are used."""
+    if mask is None:
+        t = tokens - tokens.mean(dim=1, keepdim=True)
+        C = t.transpose(1, 2) @ t / max(tokens.shape[1] - 1, 1)
+    else:
+        w = mask.to(tokens.dtype)[..., None]                                   # (b, p, 1)
+        count = w.sum(1, keepdim=True)                                         # (b, 1, 1)
+        t = (tokens - (tokens * w).sum(1, keepdim=True) / count.clamp_min(1)) * w
+        C = t.transpose(1, 2) @ t / (count - 1).clamp_min(1)
     d = C.shape[-1]
     scale = C.diagonal(dim1=-2, dim2=-1).sum(-1) / d
     return C + (ridge * scale)[:, None, None] * torch.eye(d, dtype=C.dtype, device=C.device)

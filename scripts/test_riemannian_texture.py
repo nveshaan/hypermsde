@@ -119,19 +119,30 @@ def load_tokens(root: Path, c: str, paths, layer: int, img_size: int, device: st
     return tokens
 
 
-def representations(tokens: np.ndarray, pca_dim: int, ridge: float, seed: int, n_fit_patches: int = 100_000):
-    """{variant: (n, D) float32} and the (n, d, d) covariances (float64)."""
+def representations(tokens: np.ndarray, pca_dim: int, ridge: float, seed: int, n_fit_patches: int = 100_000,
+                    mask: np.ndarray | None = None):
+    """{variant: (n, D) float32} and the (n, d, d) covariances (float64). With a (n, p) boolean ``mask``
+    (e.g. brain foreground), PCA, covariance and the mean token use only the masked patches."""
     from sklearn.decomposition import PCA
 
     n, p, _ = tokens.shape
     rng = np.random.RandomState(seed)
-    flat_idx = rng.choice(n * p, size=min(n_fit_patches, n * p), replace=False)
+    if mask is None:
+        flat_idx = rng.choice(n * p, size=min(n_fit_patches, n * p), replace=False)
+    else:
+        fg = np.flatnonzero(mask.reshape(-1))
+        flat_idx = fg[rng.choice(len(fg), size=min(n_fit_patches, len(fg)), replace=False)]
     sample = np.asarray(tokens.reshape(n * p, -1)[np.sort(flat_idx)], dtype=np.float32)
     pca = PCA(pca_dim, random_state=seed).fit(sample)
     proj = np.stack([pca.transform(np.asarray(t, dtype=np.float32)) for t in tokens])   # (n, p, d)
-    C = spd.covariance(torch.from_numpy(proj).double(), ridge)
+    if mask is None:
+        C = spd.covariance(torch.from_numpy(proj).double(), ridge)
+        mean_tok = np.asarray(tokens, dtype=np.float32).mean(1)
+    else:
+        C = spd.covariance(torch.from_numpy(proj).double(), ridge, mask=torch.from_numpy(mask))
+        mean_tok = np.stack([np.asarray(t, dtype=np.float32)[m].mean(0) for t, m in zip(tokens, mask)])
     feats = {
-        "orig_raw": np.asarray(tokens, dtype=np.float32).mean(1),
+        "orig_raw": mean_tok,
         "orig_spd": spd.vech(C).float().numpy(),
         "riem_le": spd.vech(spd.logm(C)).float().numpy(),
     }
@@ -275,7 +286,7 @@ def selftest(device: str) -> None:
 # ---------------------------------------------------------------------------------------------------------
 # Report
 # ---------------------------------------------------------------------------------------------------------
-def report(rows, out_csv: Path) -> None:
+def report(rows, out_csv: Path, wilcoxon_test: bool = True) -> None:
     import pandas as pd
     from scipy.stats import wilcoxon
 
@@ -303,7 +314,7 @@ def report(rows, out_csv: Path) -> None:
         avg = {v: np.mean([means[c][v] for c in means]) for v in variants}
         print("| **mean** | " + " | ".join(f"**{avg[v]:.4f}**" for v in variants) + " | "
               + " | ".join(f"**{avg[a] - avg[b]:+.4f}**" for a, b in gains) + " |")
-        if len(means) >= 2:
+        if wilcoxon_test and len(means) >= 2:
             for a, ref in gains:
                 diff = np.array([means[c][a] - means[c][ref] for c in means])
                 p = wilcoxon(diff, alternative="greater").pvalue if np.any(diff != 0) else 1.0
