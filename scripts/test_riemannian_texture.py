@@ -84,15 +84,24 @@ def list_images(root: Path, c: str):
 # ---------------------------------------------------------------------------------------------------------
 # Features
 # ---------------------------------------------------------------------------------------------------------
-@torch.no_grad()
-def encode(paths, layer: int, img_size: int, device: str, batch: int = 16) -> np.ndarray:
-    """(n, p, 384) float16 DINOv2-S/14 patch tokens of hidden layer ``layer`` (no CLS)."""
-    from PIL import Image
-    from transformers import AutoModel
+# name: (Hugging Face id, token dim, pixel mean, pixel std). Both are ViTs with 14-px patches.
+ENCODERS = {
+    "dinov2": ("facebook/dinov2-small", 384, (0.485, 0.456, 0.406), (0.229, 0.224, 0.225)),
+    "clip": ("openai/clip-vit-large-patch14-336", 1024, (0.48145466, 0.4578275, 0.40821073),
+             (0.26862954, 0.26130258, 0.27577711)),
+}
 
-    model = AutoModel.from_pretrained("facebook/dinov2-small").to(device).eval()
-    mean = torch.tensor([0.485, 0.456, 0.406]).view(1, 3, 1, 1)
-    std = torch.tensor([0.229, 0.224, 0.225]).view(1, 3, 1, 1)
+
+@torch.no_grad()
+def encode(paths, layer: int, img_size: int, device: str, batch: int = 16, encoder: str = "dinov2") -> np.ndarray:
+    """(n, p, D) float16 patch tokens of hidden layer ``layer`` (no CLS) of DINOv2-S/14 or CLIP ViT-L/14@336."""
+    from PIL import Image
+    from transformers import AutoModel, CLIPVisionModel
+
+    name, _, mean, std = ENCODERS[encoder]
+    model = (CLIPVisionModel if encoder == "clip" else AutoModel).from_pretrained(name).to(device).eval()
+    mean = torch.tensor(mean).view(1, 3, 1, 1)
+    std = torch.tensor(std).view(1, 3, 1, 1)
     out = []
     for start in range(0, len(paths), batch):
         imgs = [np.asarray(Image.open(p).convert("RGB").resize((img_size, img_size), Image.BICUBIC))
