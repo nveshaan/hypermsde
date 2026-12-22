@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -69,10 +70,13 @@ class Pair:
 # ---------------------------------------------------------------------------------------------------------------------
 
 def class_name(subtypes: dict, label: int) -> str:
-    """Folder name of a class, or a generic name where labels come from a CSV/JSON file."""
+    """Folder name of a class, or a generic name where that says nothing or labels come from a CSV/JSON file."""
     for source in subtypes.values():
         if source["loader"] == "folder" and int(source["label"]) == label:
-            return Path(source["paths"][0]).name
+            folder = Path(source["paths"][0])
+            name = folder.parent.name if folder.name == "images" else folder.name
+            if name.lower() not in {"yes", "no", "true", "false", "train"}:
+                return re.sub(r"^\d+\.\s*", "", name)  # "4.Moderate DR"
     return "normal" if label == 0 else "anomalous"
 
 
@@ -213,10 +217,12 @@ def plot_page(pdf, pair: Pair, encoder_name: str, global_name: str, images, coor
         chosen = kinds == index
         axis.scatter(*points[chosen].T, c=flat[chosen], marker=MARKERS[kind], s=15, linewidths=0.25,
                      edgecolors="black" if kind == "anomalous" else "none", alpha=0.85, rasterized=True)
-    for kind, point, offset in zip(MARKERS, (coords[count - 1], coords[-1]), ((9, 9), (9, -15))):
+    middle = (coords[:, 0].min() + coords[:, 0].max()) / 2
+    for kind, point, dy in zip(MARKERS, (coords[count - 1], coords[-1]), (9, -15)):
+        side = 1 if point[0] < middle else -1  # label towards the middle, so that it stays inside the axes
         axis.scatter(*point, c="black", marker=MARKERS[kind], s=150, edgecolors="white", linewidths=1.5, zorder=5)
-        axis.annotate(f"{global_name} ({kind})", point, xytext=offset, textcoords="offset points", fontsize=10,
-                      fontweight="bold", zorder=6,
+        axis.annotate(f"{global_name} ({kind})", point, xytext=(9 * side, dy), textcoords="offset points",
+                      ha="left" if side > 0 else "right", fontsize=10, fontweight="bold", zorder=6,
                       bbox={"boxstyle": "round,pad=0.15", "fc": "white", "ec": "none", "alpha": 0.75})
     axis.set(xticks=[], yticks=[], xlabel="UMAP 1", ylabel="UMAP 2")
     axis.set_title("Joint UMAP of patch tokens")
