@@ -193,7 +193,7 @@ def draw_image(axis, image: Image.Image, grid: int, title: str) -> None:
 def plot_page(pdf, pair: Pair, encoder_name: str, global_name: str, images, coords, grid: int) -> None:
     """`coords`: UMAP of normal patches, normal global, anomalous patches, anomalous global, in this order."""
     figure = plt.figure(figsize=(15.5, 5.2))
-    spec = figure.add_gridspec(1, 4, width_ratios=[1, 1, 1.15, 0.3], left=0.01, right=0.985, top=0.83, bottom=0.03,
+    spec = figure.add_gridspec(1, 4, width_ratios=[1, 1, 1.15, 0.3], left=0.01, right=0.985, top=0.83, bottom=0.07,
                                wspace=0.06)
     title = f"{MODALITY_TITLES[pair.modality]} · {pair.dataset} · {encoder_name} ({grid}×{grid} patches)"
     figure.suptitle(title, fontsize=15, fontweight="bold", x=0.01, ha="left")
