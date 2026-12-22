@@ -75,8 +75,9 @@ def class_name(subtypes: dict, label: int) -> str:
         if source["loader"] == "folder" and int(source["label"]) == label:
             folder = Path(source["paths"][0])
             name = folder.parent.name if folder.name == "images" else folder.name
-            if name.lower() not in {"yes", "no", "true", "false", "train"}:
-                return re.sub(r"^\d+\.\s*", "", name)  # "4.Moderate DR"
+            if name.lower() in {"yes", "no", "true", "false", "train"}:
+                break
+            return re.sub(r"^\d+\.\s*", "", name)  # "4.Moderate DR"
     return "normal" if label == 0 else "anomalous"
 
 
