@@ -240,14 +240,15 @@ def make_pdf(rows: list[dict], output: Path) -> None:
                 continue
             width = 0.36 * (len(prompts) + 1.3)
             fig, axes = plt.subplots(2, len(encoders), squeeze=False, layout="constrained",
-                                     figsize=(max(9, width * len(encoders) + 3.6), 2 * (0.36 * len(names) + 1.1) + 1.2))
+                                     figsize=(max(9, width * len(encoders) + 3.6), 2 * (max(0.36 * len(names), 1) + 1.1) + 1.2))
+            fig.get_layout_engine().set(wspace=0.2)
             for i, (kind, title) in enumerate(DENSITIES.items()):
                 for j, encoder in enumerate(encoders):
                     heatmap(axes[i, j], block(names, encoder, kind), ["knn", *map(prompt_label, prompts)],
                             [textwrap.fill(d, 30) for d in names] if j == 0 else None, AUROC_CMAP, norm, ".2f",
                             gap_column=True)
                     axes[i, j].set_title(encoder, fontsize=10, color=INK)
-                axes[i, 0].set_ylabel(title, fontsize=10, color=INK, labelpad=8)
+                axes[i, 0].set_ylabel(textwrap.fill(title, 18), fontsize=10, color=INK, labelpad=8)
             add_colorbar(fig, axes, AUROC_CMAP, norm, "AUROC (0.5 = chance)", shrink=0.6, pad=0.01, aspect=30)
             fig.suptitle(f"{modality.upper()}: AUROC of the density as an anomaly score (low density = anomalous)",
                          fontsize=13, color=INK)
@@ -268,7 +269,7 @@ def make_pdf(rows: list[dict], output: Path) -> None:
             axes[1, j].set_title(f"datasets (of {len(names)}) where the prompts beat knn", fontsize=10, color=INK)
         add_colorbar(fig, axes[0], AUROC_CMAP, norm, "mean AUROC")
         add_colorbar(fig, axes[1], COUNT_CMAP, Normalize(0, len(names)), "datasets")
-        fig.suptitle(f"Summary over {len(names)} datasets (each counted once)", fontsize=13, color=INK)
+        fig.suptitle(f"Summary over {len(names)} dataset(s), equally weighted", fontsize=13, color=INK)
         fig.supxlabel(note, fontsize=8, color=MUTED)
         pdf.savefig(fig)
         plt.close(fig)
