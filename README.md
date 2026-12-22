@@ -110,6 +110,15 @@ Everything is logged with MLflow to `experiments/mlflow.db` (artifacts in `exper
 - **Metrics:** AUROC, AUPRC and P@n (n = number of anomalies), each also computed on the negated score (`*_flipped`), since the direction of the movement score depends on the encoder. For datasets with several anomaly labels, the same metrics are logged per subtype as `subtype_<label>/<metric>` (each subtype against the normal samples). With several rounds, metrics are logged per round (`step`).
 - **Artifacts:** the resolved config and the density, score, weight and stability configs under `configs/`.
 
+## Text prompts as a density
+
+`scripts/plot_text_density.py` uses the cosine similarity of the image embeddings to text prompts (each encoder's own text tower) as a density, and plots its AUROC for every dataset, encoder and prompt set, next to the default k-NN density of HyperMSDE. The prompt sets are in `configs/text_density.yaml`; the results go to `experiments/text_density_auroc.{csv,pdf}`.
+
+```bash
+uv run python scripts/plot_text_density.py
+uv run python scripts/plot_text_density.py --modality oct --encoders CLIP BiomedCLIP --prompts bare named
+```
+
 ## Run baselines
 
 `scripts/run_baseline.py` runs an inference-only (zero-shot) baseline on the **raw images** of a dataset, on the same samples as `run_hypermsde.py` (same labels and cap). The method is a config in `configs/baselines/`: `anomalyclip`, `faprompt` or `adaclip`. Their official repos are cloned to `.third_party/` and the released checkpoints downloaded on first use. Raw images are read from `HMSDE_DATA` (see Environment variables), so run it where they are.

@@ -1,0 +1,36 @@
+# Prompt sets of scripts/plot_text_density.py: the cosine similarity between images and text prompts as a density.
+# Every set has normal and abnormal prompts, averaged per side. {c} is the modality's class name (text.class_names in
+# configs/embeddings.yaml) and {d} is replaced by every disease of the modality in turn.
+# The set `ensemble` (4 states x 4 templates of configs/embeddings.yaml) is added by the script after `report`.
+prompts:
+  bare:
+    normal: ["normal {c}"]
+    abnormal: ["abnormal {c}"]
+  photo:
+    normal: ["a photo of a normal {c}."]
+    abnormal: ["a photo of an abnormal {c}."]
+  healthy:
+    normal: ["a {c} of a healthy patient."]
+    abnormal: ["a {c} of a sick patient."]
+  disease:
+    normal: ["a {c} with no disease."]
+    abnormal: ["a {c} with disease."]
+  finding:
+    normal: ["a {c} with no abnormal findings."]
+    abnormal: ["a {c} with abnormal findings."]
+  report:
+    normal: ["Impression: normal study. No acute abnormality on {c}."]
+    abnormal: ["Impression: abnormal study. Pathology is present on {c}."]
+  # Names the anomalies of the datasets (prior knowledge), so it is not strictly zero-shot; starred in the plots.
+  named:
+    normal: ["a {c} with no evidence of {d}."]
+    abnormal: ["a {c} showing {d}."]
+
+# Classes of the datasets in configs/datasets/raw_<modality>.yaml.
+diseases:
+  chest: [cardiomegaly, COVID-19, emphysema, pneumonia, lung opacity]
+  fundus: [diabetic retinopathy, glaucoma, age-related macular degeneration, cataract, hypertensive retinopathy,
+           pathological myopia]
+  mri: [a brain tumor, a glioma, a meningioma, a pituitary tumor, Alzheimer's disease]
+  oct: [choroidal neovascularization, diabetic macular edema, drusen, age-related macular degeneration,
+        central serous retinopathy, a macular hole, diabetic retinopathy]
